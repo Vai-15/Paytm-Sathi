@@ -19,7 +19,7 @@ export async function demoChat(question: string) {
   };
   const q = normalize(question);
   const intent = restricted(q) ?? cachedQuestions.find(row => normalize(row.question) === q)?.intent
-    ?? (/lapsed|regular|नियमित/.test(q) ? "lapsed" : /fail|failed|विफल/.test(q) ? "failures" : /slow|quiet|धीमा/.test(q) ? "quiet" : /peer|nearby|similar/.test(q) ? "peers" : /kal|yesterday|कल/.test(q) ? "sales" : /sales|revenue|बिक्री/.test(q) ? "trend" : "unknown");
+    ?? (/lapsed|regular|नियमित|पुराने ग्राहक|रेगुलर/.test(q) ? "lapsed" : /fail|failed|विफल|फेल/.test(q) ? "failures" : /slow|quiet|धीमा|खाली समय|कम भीड़|स्लो/.test(q) ? "quiet" : /peer|nearby|similar/.test(q) ? "peers" : /kal|yesterday|कल/.test(q) ? "sales" : /sales|revenue|बिक्री|सेल्स|हफ्ते|सप्ताह/.test(q) ? "trend" : "unknown");
   let text: string;
   switch (intent) {
     case "trend": {
@@ -29,7 +29,7 @@ export async function demoChat(question: string) {
     }
     case "lapsed": {
       const result = await read("get_lapsed_customers") as Pick<ReturnType<typeof lapsedRegulars>, "count" | "monthlyAtStake">;
-      text = `Finding · ${result.count} regulars ne usual return window miss ki.\nWhy · Unka historical monthly spend ${inr(result.monthlyAtStake)} tha.\nNext step · Opted-in regulars ke liye draft dekhiye.`;
+      text = `Finding · ${result.count} regular payers ka digital activity pattern badla.\nWhy · Cash ya dusre payment methods se visits continue ho sakti hain.\nNext step · Offer draft karne se pehle shop records check karein.`;
       break;
     }
     case "sales": {

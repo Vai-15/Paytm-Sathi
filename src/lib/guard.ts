@@ -10,7 +10,7 @@ export function rateLimit(request: Request, name: string, max = 20) {
   if (buckets.size >= 5000) {
     for (const [key, entry] of buckets) if (entry.expires <= now) buckets.delete(key);
   }
-  const ip = request.headers.get("x-vercel-forwarded-for") ?? "local";
+  const ip = process.env.VERCEL ? request.headers.get("x-vercel-forwarded-for") ?? "unknown" : "local";
   const key = `${name}:${ip}`;
   const entry = buckets.get(key);
   if (entry && entry.expires > now) {
@@ -30,8 +30,26 @@ export async function body<T>(request: Request, schema: z.ZodType<T>) {
     const host = request.headers.get("host") ?? url.host;
     const protocol = process.env.VERCEL ? "https:" : url.protocol;
     if (origin && origin !== new URL(`${protocol}//${host}`).origin) return null;
-    const content = await request.text();
-    if (content.length > 16_384) return null;
+    const reader = request.body?.getReader();
+    if (!reader) return null;
+    const decoder = new TextDecoder("utf-8", { fatal: true });
+    let content = "";
+    let bytes = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        bytes += value.byteLength;
+        if (bytes > 16_384) {
+          await reader.cancel();
+          return null;
+        }
+        content += decoder.decode(value, { stream: true });
+      }
+      content += decoder.decode();
+    } finally {
+      reader.releaseLock();
+    }
     const result = schema.safeParse(JSON.parse(content));
     return result.success ? result.data : null;
   } catch {

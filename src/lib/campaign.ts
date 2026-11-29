@@ -8,7 +8,7 @@ import { generateJson } from "./llm";
 import { campaignPrompt } from "./prompts";
 
 export const draftSchema = z.strictObject({ segment: z.enum(["lapsed", "quiet_hours"]), goal: z.enum(["win_back", "happy_hour"]), language: z.enum(["hi", "hinglish", "en"]) }).refine(v => (v.segment === "lapsed") === (v.goal === "win_back"));
-export const approveSchema = z.strictObject({ draftId: z.string().max(400), variantIndex: z.number().int().min(0).max(2), text: z.string().trim().min(1).max(280).optional() });
+export const approveSchema = z.strictObject({ draftId: z.string().max(400).regex(/^[\w-]+\.[\w-]{43}$/), variantIndex: z.number().int().min(0).max(2), text: z.string().trim().min(1).max(280) });
 type DraftInput = z.infer<typeof draftSchema>;
 const stop = "Reply STOP to opt out";
 const local = globalThis as typeof globalThis & { saathiCampaignKey?: string };
@@ -22,27 +22,28 @@ export const campaignReady = () => !process.env.VERCEL || Boolean(process.env.CA
 function audience(segment: DraftInput["segment"]) {
   const rows = lapsedRegulars(transactions, merchant.asOf).rows;
   const members = segment === "lapsed" ? rows : [...new Set(success(transactions).filter(t => hourOf(t) >= 14 && hourOf(t) < 17).map(t => t.payerId))].map(id => ({ id, monthlySpend: 105 }));
-  return members.filter(row => customerById.get(row.id)?.consent);
+  const eligible = members.filter(row => customerById.get(row.id)?.consent === true);
+  return { eligible, excluded: members.length - eligible.length };
 }
 
 export async function draftCampaign(input: DraftInput, demo = false) {
   if (!campaignReady()) throw new Error("Campaign signing key required");
   const { segment, language } = input;
-  const members = audience(segment);
+  const { eligible, excluded } = audience(segment);
   const expiry = addDays(merchant.asOf, 7);
-  const offer = "10% off one snack";
+  const offer = "Ask about our featured snack";
   const timing = segment === "quiet_hours" ? "2–5 pm" : "on your next visit";
   const lines = {
     en: [`We'd love to see you again. Enjoy ${offer} ${timing}`, `${offer} ${timing}. Come by when you can`, `${offer} ${timing}`],
-    hinglish: [`Phir milte hain! ${timing}, ek snack par 10% off`, `Ek snack par 10% off ${timing}. Aaiye jab time mile`, `Ek snack par 10% off ${timing}`],
-    hi: [`फिर आइए! ${timing} एक नाश्ते पर 10% छूट`, `एक नाश्ते पर 10% छूट ${timing}। आपका स्वागत है`, `एक नाश्ते पर 10% छूट ${timing}`],
+    hinglish: [`Phir milte hain! Featured snack ke baare mein poochhiye ${timing}`, `Hamari featured snack dekhiye ${timing}. Aaiye jab time mile`, `Featured snack dekhiye ${timing}`],
+    hi: [`फिर आइए! ${timing} खास नाश्ते के बारे में पूछिए`, `खास नाश्ता देखिए ${timing}। आपका स्वागत है`, `खास नाश्ता देखिए ${timing}`],
   };
   let variants: z.infer<typeof variantSchema>["variants"] = labels.map((label, i) => ({ label, text: `${merchant.name}: ${lines[language][i]}. Valid through ${expiry}. ${stop}` }));
   if (!demo) {
     try {
       variants = await generateJson(campaignPrompt, { shop: merchant.name, segment, language, offer, timing, expiry }, 4000, value => {
         const result = variantSchema.parse(value).variants;
-        if (result.some((v, i) => v.label !== labels[i] || !v.text.startsWith(merchant.name) || !v.text.endsWith(stop) || !v.text.includes(expiry) || !v.text.includes("10%"))) throw new Error("Invalid campaign copy");
+        if (result.some((v, i) => v.label !== labels[i] || !v.text.startsWith(merchant.name) || !v.text.endsWith(stop) || !v.text.includes(expiry) || /%|discount|छूट/i.test(v.text))) throw new Error("Invalid campaign copy");
         return result;
       });
     } catch {
@@ -50,7 +51,7 @@ export async function draftCampaign(input: DraftInput, demo = false) {
     }
   }
   const payload = Buffer.from(JSON.stringify({ segment, nonce: randomBytes(12).toString("hex"), exp: Date.now() + 30 * 60_000 })).toString("base64url");
-  return { draftId: `${payload}.${sign(payload).toString("base64url")}`, audienceCount: members.length, variants, status: "pending_approval" as const, assumption: segment === "lapsed" ? "20% of contacted regulars return at historical monthly spend." : "20% redeem one projected ₹105 visit.", expiresAt: expiry };
+  return { draftId: `${payload}.${sign(payload).toString("base64url")}`, audienceCount: eligible.length, excluded, variants, status: "pending_approval" as const, assumption: segment === "lapsed" ? "Scenario assumes 20% incremental response at historical digital spend." : "20% redeem one projected ₹105 visit.", expiresAt: expiry };
 }
 
 export function approveCampaign(input: z.infer<typeof approveSchema>) {
@@ -66,8 +67,10 @@ export function approveCampaign(input: z.infer<typeof approveSchema>) {
     return null;
   }
   if (parsed.exp < Date.now()) return null;
-  if (input.text && !sanitize(input.text).endsWith(stop)) return null;
-  const rows = audience(parsed.segment).map(row => ({ ...row, order: sign(`${parsed.nonce}:${row.id}`).toString("hex") })).sort((a, b) => a.order.localeCompare(b.order));
+  if (!sanitize(input.text).endsWith(stop)) return null;
+  const { eligible } = audience(parsed.segment);
+  if (!eligible.length) return null;
+  const rows = eligible.map(row => ({ ...row, order: sign(`${parsed.nonce}:${row.id}`).toString("hex") })).sort((a, b) => a.order.localeCompare(b.order));
   const holdout = Math.round(rows.length * .1);
   const contacted = rows.slice(holdout);
   const sent = contacted.length;

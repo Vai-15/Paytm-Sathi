@@ -19,7 +19,7 @@ const descriptors = {
   compare_periods: { schema: comparison, description: "Compare two date ranges (inclusive start, exclusive end). Call with {} for latest week vs prior four-week average." },
   get_hourly_pattern: { schema: hourly, description: "Revenue by open hour and best and slowest three-hour slots. Weekday 0 is Sunday." },
   get_customer_stats: { schema: empty, description: "New and repeat customer mix, retention and five masked top customers." },
-  get_lapsed_customers: { schema: lapsed, description: "Count, monthly value at stake and five masked examples of inactive regulars." },
+  get_lapsed_customers: { schema: lapsed, description: "Aggregate count and historical digital spend of regular payers whose digital activity changed. Does not establish lost visits." },
   get_payment_failures: { schema: failures, description: "Overall and hourly failure rates and estimated loss. No root cause." },
   get_peer_benchmark: { schema: empty, description: "Simulated peer comparisons for nearby shops." },
   draft_campaign: { schema: draftSchema, description: "Draft a campaign requiring merchant approval. Cannot send." },
@@ -57,7 +57,7 @@ function execute(name: Name, args: unknown, demo: boolean) {
     case "get_lapsed_customers": {
       const params = lapsed.parse(args);
       const { rows, ...summary } = lapsedRegulars(transactions, now, params.min_visits, params.days_inactive);
-      return { ...summary, examples: rows.slice(0, 5).map(({ id, since, monthlySpend }) => ({ label: label(id), since, monthlySpend })) };
+      return { ...summary, consented: rows.filter(row => customerById.get(row.id)?.consent === true).length, coverage: "Digital payments only. Cash and other payment methods may hide ongoing visits." };
     }
     case "get_payment_failures": return paymentFailures(transactions, now, failures.parse(args).days);
     case "get_peer_benchmark":

@@ -20,7 +20,7 @@ function grounded(text: string, trace: Trace[]) {
 function configured() {
   return [
     { name: "gemini", key: process.env.GEMINI_API_KEY, model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite", baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/" },
-    { name: "groq", key: process.env.GROQ_API_KEY, model: process.env.GROQ_MODEL || "llama-3.3-70b-versatile", baseURL: "https://api.groq.com/openai/v1" },
+    { name: "groq", key: process.env.GROQ_API_KEY, model: process.env.GROQ_MODEL || "openai/gpt-oss-120b", baseURL: "https://api.groq.com/openai/v1" },
   ].filter(p => Boolean(p.key));
 }
 export const providerNames = () => configured().map(p => p.name);
@@ -29,15 +29,23 @@ export const offline = () => process.env.DEMO_MODE === "true";
 async function withProviders<T>(budget: number, callback: (client: OpenAI, model: string, provider: string, signal: AbortSignal) => Promise<T>) {
   if (offline()) throw new Error("DEMO_MODE");
   const deadline = Date.now() + budget;
-  for (const provider of configured()) {
+  const providers = configured();
+  for (const [index, provider] of providers.entries()) {
     const remaining = deadline - Date.now();
     if (remaining <= 0) break;
-    const timeout = Math.min(Math.ceil(budget * .55), remaining);
+    const hasFallback = index < providers.length - 1;
+    const timeout = hasFallback ? Math.min(Math.ceil(budget * .55), remaining) : remaining;
     const client = new OpenAI({ apiKey: provider.key, baseURL: provider.baseURL, maxRetries: 0, timeout });
     try {
       return await callback(client, provider.model, provider.name, AbortSignal.timeout(timeout));
-    } catch {
-      audit({ action: "provider_failed", provider: provider.name });
+    } catch (failure) {
+      const detail = failure && typeof failure === "object" ? failure as { status?: unknown; code?: unknown; name?: unknown } : {};
+      audit({
+        action: "provider_failed",
+        provider: provider.name,
+        status: typeof detail.status === "number" ? detail.status : undefined,
+        code: typeof detail.code === "string" ? detail.code.slice(0, 80) : typeof detail.name === "string" ? detail.name.slice(0, 80) : "unknown",
+      });
     }
   }
   throw new Error("ALL_PROVIDERS_FAILED");
@@ -51,7 +59,7 @@ export function generateJson<T>(system: string, input: unknown, budget: number, 
 }
 
 export function chatWithTools(messages: Message[], tools: Tool[], runTool: (name: string, args: unknown) => Promise<unknown>) {
-  return withProviders(23_000, async (client, model, provider, signal) => {
+  return withProviders(16_000, async (client, model, provider, signal) => {
     const context = [...messages];
     const trace: Trace[] = [];
     for (let step = 0; step < 5; step++) {
@@ -59,7 +67,9 @@ export function chatWithTools(messages: Message[], tools: Tool[], runTool: (name
       const message = response.choices[0]?.message;
       if (!message) throw new Error("Empty provider response");
       if (!message.tool_calls?.length) {
-        if (!message.content || !trace.length || !grounded(message.content, trace)) throw new Error("Missing answer or evidence");
+        // Permit general merchant advice without analytics tools, while refusing
+        // unsupported numeric claims. Merchant-specific questions should invoke a tool per prompt.
+        if (!message.content || !grounded(message.content, trace)) throw new Error("Answer was not grounded in available evidence");
         return { text: message.content, trace, provider, cached: false };
       }
       context.push(message);

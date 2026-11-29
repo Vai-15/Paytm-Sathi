@@ -48,12 +48,12 @@ export function CopilotPanel({ demo, onClose, onDraft }: { demo: boolean; onClos
     }
   }
   return <div className="overlay" onClick={onClose}><section className="drawer" role="dialog" aria-modal="true" aria-label="Saathi Copilot" onClick={e => e.stopPropagation()} onKeyDown={e => { if (e.key === "Escape") onClose(); }}>
-    <div className="drawer-head"><div className="brand-mark"><Sparkles size={20} /></div><div><h2>Saathi Copilot</h2><p>Ask about your shop</p></div><button autoFocus className="icon-button close" aria-label="Close Copilot" onClick={onClose}><X size={20} /></button></div>
+    <div className="drawer-head"><div className="brand-mark"><Sparkles size={20} /></div><div><h2>Saathi Copilot</h2><p>Speak or type, then send your question</p></div><button autoFocus className="icon-button close" aria-label="Close Copilot" onClick={onClose}><X size={20} /></button></div>
     <div className="voice-settings"><select aria-label="Voice language" value={language} onChange={e => setLanguage(e.target.value)}><option value="hi-IN">Hindi / Hinglish</option><option value="en-IN">English</option></select><label><input type="checkbox" checked={read} onChange={e => setRead(e.target.checked)} /> Read aloud</label></div>
     <div className="chat-scroll" ref={scroll} aria-live="polite">
       {!history.length && <p className="bot bubble">Namaste! Ask about sales, returning customers, or your quieter hours.</p>}
       {history.map(({ question, answer }, index) => <div className="turn" key={index}><p className="user bubble">{question}</p>
-        {answer ? <><div className="bot bubble">{answer.text}</div>{answer.cached && <small className="muted">Demo answer · computed from bundled data</small>}
+        {answer ? <><div className="bot bubble">{answer.text}</div><small className="muted">{answer.cached ? "Demo answer · computed from bundled data" : `Live AI · ${answer.provider}${answer.trace.length ? " · evidence attached" : " · general advice"}`}</small>
           {answer.trace.length > 0 && <details className="trace"><summary>How I know this</summary><p>Evidence comes from your demo transactions.</p>{answer.trace.map((trace, i) => <div key={i}><strong>{trace.tool}</strong>{trace.tool === "draft_campaign" ? <p>Draft pending merchant approval.</p> : <><small>Arguments</small><pre>{JSON.stringify(trace.args, null, 2)}</pre><small>Result</small><pre>{JSON.stringify(trace.result, null, 2)}</pre></>}</div>)}</details>}
           {answer.trace.filter(trace => trace.tool === "draft_campaign").map((trace, i) => <button key={i} className="secondary" onClick={() => onDraft(trace.result as Draft)}>Review campaign draft</button>)}
         </> : <p className="bot bubble">Checking your transactions…</p>}
@@ -61,6 +61,6 @@ export function CopilotPanel({ demo, onClose, onDraft }: { demo: boolean; onClos
     </div>
     <div className="question-chips">{questions.map(q => <button key={q} disabled={pending} onClick={() => ask(q)}>{q}</button>)}</div>
     {error && <p role="alert" className="error">{error}</p>}
-    <form className="chat-form" onSubmit={e => { e.preventDefault(); void ask(input); }}><input aria-label="Question for Saathi" placeholder="Ask Saathi…" value={input} onChange={e => setInput(e.target.value)} maxLength={500} /><VoiceButton language={language} onText={ask} onPartial={setInput} onError={() => setError("Voice input unavailable. You can type your question.")} disabled={pending} /><button className="primary icon-button" aria-label="Send question" disabled={pending || !input.trim()}><ArrowUp size={20} /></button></form>
+    <form className="chat-form" onSubmit={e => { e.preventDefault(); void ask(input); }}><input aria-label="Question for Saathi" placeholder="Ask Saathi…" value={input} onChange={e => setInput(e.target.value)} maxLength={500} /><VoiceButton language={language} onText={text => { setInput(text.slice(0, 500)); setError(""); }} onPartial={setInput} onError={setError} disabled={pending} /><button className="primary icon-button" aria-label="Send question" disabled={pending || !input.trim()}><ArrowUp size={20} /></button></form>
   </section></div>;
 }

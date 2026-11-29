@@ -41,6 +41,7 @@ export function CampaignModal({ draft, result, onClose, onApproved }: { draft: C
 
   return <div className="overlay centered" onClick={onClose}><section role="dialog" aria-modal="true" aria-label="Campaign simulation" className="modal card" onClick={e => e.stopPropagation()} onKeyDown={e => { if (e.key === "Escape") onClose(); }}>
     <div className="section-title"><div><span className="pill">Simulation</span><h2>{result ? "Campaign approved" : "Review campaign"}</h2><p>{draft.audienceCount} opted-in customers · {draft.assumption}</p></div><button autoFocus className="icon-button" aria-label="Close campaign" onClick={onClose}><X size={20} /></button></div>
+    <p className="notice">{draft.excluded} excluded because marketing opt-in is missing. Eligibility is checked again on approval. Use the in-store offer for walk-ins or customers without opt-in.</p>
     {result ? <>
       <div className="success-box"><CheckCircle2 size={19} /><span>Projected recovery <strong>{inr(result.projected.revenueInr)}</strong></span></div>
       <div className="campaign-counts">{Object.entries({ Sent: result.sent, Delivered: result.delivered, Opened: result.opened, Redeemed: result.projected.redeemed }).map(([label, count]) => <div key={label}><strong>{Math.round(count * progress)}</strong><small>{label}</small></div>)}</div>

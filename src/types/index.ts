@@ -28,6 +28,7 @@ export type Period = "today" | "yesterday" | "last_7d" | "last_30d";
 export type CampaignDraft = {
   draftId: string;
   audienceCount: number;
+  excluded: number;
   variants: { label: string; text: string }[];
   assumption: string;
 };

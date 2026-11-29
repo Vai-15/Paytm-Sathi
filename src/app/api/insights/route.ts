@@ -1,6 +1,8 @@
 import { z } from "zod";
-import { merchant, peers, transactions } from "@/lib/data";
+import { merchant, peers, transactions, customerById } from "@/lib/data";
 import { buildInsights, totalOpportunity } from "@/lib/insights";
+import { lapsedRegulars, customerStats, salesSummary } from "@/lib/analytics";
+import { addDays } from "@/lib/format";
 import { error, query, rateLimit } from "@/lib/guard";
 import { generateJson } from "@/lib/llm";
 import { narratorPrompt } from "@/lib/prompts";
@@ -15,6 +17,7 @@ export async function GET(request: Request) {
   if (!params || (params.demo !== undefined && params.demo !== "1")) return error("Invalid query", 400);
   const raw = buildInsights(transactions, peers, merchant.asOf, merchant.openHour, merchant.closeHour);
   const insights = params.demo ? raw : await Promise.all(raw.map(async insight => {
+    if (insight.kind === "lapsed") return insight;
     const payload = JSON.stringify(insight);
     try {
       let copy = cache.get(payload);
@@ -33,5 +36,15 @@ export async function GET(request: Request) {
       return insight;
     }
   }));
-  return Response.json({ insights, totalOpportunityInr: totalOpportunity(insights) });
+  const now = merchant.asOf;
+  const current = salesSummary(transactions, "last_7d", now);
+  const previous = salesSummary(transactions, "last_7d", addDays(now, -7));
+  const context = {
+    repeatShare: customerStats(transactions, now).repeatSharePct,
+    eligible: lapsedRegulars(transactions, now).rows.filter(row => customerById.get(row.id)?.consent === true).length,
+    complete: true,
+    ticketChange: previous.averageTicket && current.transactions
+      ? 100 * (current.averageTicket / previous.averageTicket - 1) : null,
+  };
+  return Response.json({ insights, context, totalOpportunityInr: totalOpportunity(insights) });
 }

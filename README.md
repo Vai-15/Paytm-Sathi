@@ -45,13 +45,15 @@ flowchart LR
 | GET | `/api/insights` | Optional `demo=1` |
 | POST | `/api/chat` | `messages`, optional `demo=1` |
 | POST | `/api/campaign/draft` | `segment`, `goal`, `language`, optional `demo=1` |
-| POST | `/api/campaign/approve` | `draftId`, `variantIndex`, optional edited `text` |
+| POST | `/api/campaign/approve` | `draftId`, `variantIndex`, reviewed `text` with the opt-out footer |
+
+For voice, open the local URL in Chrome, allow the microphone, and select Hindi / Hinglish or English in **Ask Saathi**. Tap the microphone, speak, review the transcript, and press Send. Browser speech recognition may need internet access. Typed questions and the demo's built-in answers remain available offline.
 
 ## Live AI and deployment
 
-1. Copy `.env.example` to `.env.local`. Set `DEMO_MODE=false` and add `GEMINI_API_KEY`. Set `GROQ_API_KEY` to enable provider failover. The models can be overridden through `GEMINI_MODEL` and `GROQ_MODEL`. Validate account access and quota in each provider console. [Gemini compatibility documentation](https://ai.google.dev/gemini-api/docs/openai), [Groq model documentation](https://console.groq.com/docs/model/llama-3.3-70b-versatile).
+1. Copy `.env.example` to `.env.local` (Next.js does **not** load `.env.example` directly). Put provider keys only in `.env.local`, set `DEMO_MODE=false`, and restart `npm run dev`. Configure either `GEMINI_API_KEY` or `GROQ_API_KEY`; both enable provider failover. Defaults are `gemini-3.5-flash-lite` and `openai/gpt-oss-120b`; change them only to model IDs available to your account. Never commit `.env.local` or put real keys in `.env.example`. [Gemini OpenAI compatibility documentation](https://ai.google.dev/gemini-api/docs/openai), [Groq model documentation](https://console.groq.com/docs/model/openai-gpt-oss-120b).
 2. Import the GitHub repository into Vercel using a personal demo project and Next.js defaults. Configure the same environment variables there. Generate a shared campaign signing secret with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` and set it as `CAMPAIGN_SIGNING_KEY` on Vercel. Keep credentials in local or hosted environment settings.
-3. Verify `/api/health`, browser QA and both providers individually. To smoke-test each provider, configure only that provider, disable demo mode, and call `/api/chat` with a scripted question. A live provider response has its provider name, `cached:false`, and a populated evidence trace. Health reports configuration rather than a live provider connection test.
+3. Check `http://localhost:3000/api/health`; `providers` lists configured keys, while `demoMode` indicates demo mode or no provider key. In the dashboard, turn **Demo mode** off (the URL must not contain `?demo=1`) and ask a custom question. Live answers show their provider and `cached:false`; general advice may have no evidence trace, while merchant-specific claims should have one. Health reports configuration, not a live provider connection test. Provider failures now return an error instead of silently appearing to be an AI answer; check the dev server terminal for the failure details.
 
 ## Simulation and trust
 

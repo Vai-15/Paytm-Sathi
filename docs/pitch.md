@@ -1,6 +1,20 @@
 # Paytm Saathi pitch
 
-## 20 seconds
+## Judge walkthrough for both merchant types
+
+1. Open **Regular customers**. Explain that 48 regular payers changed their observed digital payment pattern. Cash, other payment apps and visits without a purchase sit outside this dataset. Ask the merchant to check shop records before interpreting the signal.
+2. Select **Review opt-in audience**. Show the eligible and excluded counts. Approval rechecks explicit consent and reserves a holdout from the eligible audience. This is a simulation.
+3. Switch to **Mostly walk-ins** and open **Plan an in-store offer**. Show the printable counter offer, which needs no customer contact details and works with cash. Compare the same weekday and slot before and during the offer, and track total purchases, redemptions and contribution margin.
+
+For a live pilot, store channel-specific opt-in with its source and timestamp, apply withdrawals immediately before sending, and collect new opt-ins only through a voluntary signup. Add merchant authentication and isolated audience access before importing real customer data. Use aggregate till totals to measure cash sales without inferring individual identities.
+
+## Scale and cost slide
+
+At 1 crore active merchants, assume two Copilot requests per merchant per month. That is 2 crore requests monthly, or roughly eight per second on average over 30 days. At 2,000 input and 500 output tokens per request, an illustrative rate of ₹25 and ₹200 per million tokens respectively gives ₹0.15 per request, ₹0.30 per merchant per month and ₹30 lakh per month for model inference. These rates are scenario inputs, and the per-request budget includes all tool-call turns. Hosting, messaging, speech, retries and peak capacity are extra. Measure real token usage and p95 latency in a pilot. Calculate merchant insights in batches, serve cached summaries and reserve model calls for requests that need them.
+
+The proposed Paytm for Business entry point is the merchant's existing daily settlement view. A Soundbox could read the same short insight and hand off campaign approval to the app. Track weekly insight use, approved experiments and incremental sales against a holdout in the pilot.
+
+## 20-second opening
 
 A small merchant can see how much came in and still have no idea why sales fell. Saathi reads the payment signals, identifies the action worth taking, and shows the evidence. Sharma Snacks & Chai can review a win-back draft in Hinglish and approve a simulation in one flow.
 
@@ -9,7 +23,7 @@ A small merchant can see how much came in and still have no idea why sales fell.
 | Time | Say and show |
 | --- | --- |
 | 0:00–0:20 | Ramesh runs Sharma Snacks & Chai in Andheri West. His payment history tells him yesterday's revenue. He needs to know where tomorrow's sales could come from. Open the dashboard. |
-| 0:20–0:50 | Saathi spotted 48 overdue regulars and a 13.1% weekly drop versus his usual week. Read the monthly opportunity from the banner and open the evidence. The data is synthetic. |
+| 0:20–0:50 | Saathi spotted 48 regular payers with reduced digital activity and a 13.1% weekly drop versus his usual week. Read the monthly opportunity from the banner and open the evidence. The data is synthetic. |
 | 0:50–1:40 | Open Win back 48 regulars. Show the actual opted-in count, three variants, editable preview and STOP instruction. Approve the simulation. Read the projected gross recovery aloud and point to the holdout. |
 | 1:40–2:20 | Ask “Is hafte sales kam kyun hui?” by voice or chip. Open “How I know this” and show repeat revenue versus the prior four-week average. |
 | 2:20–2:40 | Show the 2–5 pm heatmap and the simulated peer cohort. Draft the happy-hour offer if there is time. |

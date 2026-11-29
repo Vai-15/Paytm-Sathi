@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { body, error, query, rateLimit, sanitize } from "@/lib/guard";
+import { audit, body, error, query, rateLimit, sanitize } from "@/lib/guard";
 import { demoChat, restricted } from "@/lib/demo-chat";
 import { chatWithTools, offline } from "@/lib/llm";
 import { copilotPrompt } from "@/lib/prompts";
@@ -20,8 +20,9 @@ export async function POST(request: Request) {
       try {
         const result = await chatWithTools([{ role: "system", content: copilotPrompt + ` Snapshot date in India: ${merchant.asOf}.` }, ...input.messages.map(message => ({ ...message, content: sanitize(message.content) }))], tools, runTool);
         return Response.json(result);
-      } catch {
-        // Continue with deterministic demo answers.
+      } catch (failure) {
+        audit({ action: "chat_provider_unavailable", reason: failure instanceof Error ? failure.message : "unknown" });
+        return error("Live AI could not answer. Check the server terminal for the provider error, then verify your API key, model and quota. Turn on Demo mode to use the built-in sample questions.", 503);
       }
     }
     return Response.json(await demoChat(question));

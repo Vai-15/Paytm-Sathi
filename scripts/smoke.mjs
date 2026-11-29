@@ -51,6 +51,7 @@ const foreignOrigin = await fetch(new URL("/api/chat?demo=1", base), {
   body: JSON.stringify({ messages: [{ role: "user", content: "Kal kitni kamai hui?" }] }),
 });
 assert.equal(foreignOrigin.status, 400);
+await call("/api/chat", { messages: [{ role: "user", content: "ह".repeat(6000) }] }, 400);
 
 for (const [segment, goal] of [["lapsed", "win_back"], ["quiet_hours", "happy_hour"]]) {
   const draft = await call("/api/campaign/draft?demo=1", { segment, goal, language: "hinglish" });
@@ -59,6 +60,9 @@ for (const [segment, goal] of [["lapsed", "win_back"], ["quiet_hours", "happy_ho
   assert.ok(draft.variants.every(variant => variant.text.endsWith("Reply STOP to opt out")));
   const approval = { draftId: draft.draftId, variantIndex: 1, text: draft.variants[1].text };
   const result = await call("/api/campaign/approve", approval);
+  assert.ok(draft.excluded > 0);
+  if (segment === "lapsed") assert.equal(draft.audienceCount + draft.excluded, 48);
+  await call("/api/campaign/approve", { ...approval, text: undefined }, 400);
   assert.equal(result.simulated, true);
   assert.equal(result.sent + result.holdout, draft.audienceCount);
   assert.equal(result.holdout, Math.round(draft.audienceCount / 10));

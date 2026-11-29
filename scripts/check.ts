@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { merchant, transactions, customers, peers } from "../src/lib/data";
-import { buildInsights } from "../src/lib/insights";
+import { buildInsights, growthStrategy, promotionBreakEven } from "../src/lib/insights";
 import { customerStats, lapsedRegulars, salesSummary, weeklyTrend, hourlyPattern, paymentFailures, peerBenchmark } from "../src/lib/analytics";
 
 const now = merchant.asOf;
@@ -19,3 +19,13 @@ assert.equal(quiet?.start, 14);
 assert.equal(failures.hours.find(h => h.flagged)?.hour, 20);
 assert.ok(customerStats(transactions, now).repeat > 0);
 assert.equal(insights.length, 5);
+
+const kirana = { repeatShare: 75, eligible: 20, complete: true, ticketChange: null };
+assert.equal(growthStrategy(kirana).personalized, true);
+assert.match(insights.find(insight => insight.kind === "lapsed")?.why ?? "", /cash/i);
+assert.equal(growthStrategy({ ...kirana, category: "transit_food", repeatShare: null }).model, "walk_in");
+assert.equal(growthStrategy({ ...kirana, eligible: 0 }).personalized, false);
+assert.match(growthStrategy({ ...kirana, model: "mixed", ticketChange: -12 }).recommendation, /purchase value/);
+assert.equal(growthStrategy({ ...kirana, complete: false }).personalized, false);
+assert.deepEqual(promotionBreakEven(100, 90, 15, 20), { viable: false });
+assert.deepEqual(promotionBreakEven(100, 50, 10, 20), { viable: true, extraUnits: 5 });

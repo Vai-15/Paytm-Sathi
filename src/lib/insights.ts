@@ -2,6 +2,37 @@ import type { Insight, Peer, Txn } from "../types";
 import { hourlyPattern, lapsedRegulars, paymentFailures, peerBenchmark, weeklyTrend } from "./analytics";
 import { hourLabel, inr, pct } from "./format";
 
+export type MerchantModel = "repeat" | "walk_in" | "mixed";
+
+export function growthStrategy(context: {
+  model?: MerchantModel;
+  category?: string;
+  repeatShare: number | null;
+  eligible: number;
+  complete: boolean;
+  ticketChange: number | null;
+}) {
+  const model = context.model ?? (context.category === "transit_food" ? "walk_in"
+    : context.repeatShare === null ? "mixed"
+    : context.repeatShare >= 60 ? "repeat" : context.repeatShare < 25 ? "walk_in" : "mixed");
+  const personalized = context.complete && context.repeatShare !== null && model !== "walk_in" && context.eligible > 0;
+  const recommendation = !context.complete ? "Check which periods and payment channels are covered before comparing sales."
+    : context.ticketChange !== null && context.ticketChange <= -10 && model !== "repeat" ? "Test a full-price product pairing and compare average purchase value."
+    : model === "repeat" && personalized ? "Review purchase frequency and verify recent activity before drafting a message for opted-in customers."
+    : model === "repeat" ? "Try a public loyalty reminder at the counter and track purchase frequency where observable."
+    : model === "walk_in" ? "Promote a full-price featured item during quiet hours and compare transaction counts."
+    : "Test a public product pairing during quiet hours. Compare purchase value and transaction counts, and monitor returning digital payers where identifiable.";
+  return { model, personalized, recommendation };
+}
+
+export function promotionBreakEven(price: number, cost: number, discount: number, baselineUnits: number) {
+  if (![price, cost, discount, baselineUnits].every(Number.isFinite) || price <= 0 || cost < 0 || discount < 0 || discount > 100 || !Number.isSafeInteger(baselineUnits) || baselineUnits <= 0) return null;
+  const before = Math.round(price * 100) - Math.round(cost * 100);
+  const after = Math.round(price * (100 - discount)) - Math.round(cost * 100);
+  if (before <= 0 || after <= 0) return { viable: false as const };
+  return { viable: true as const, extraUnits: Math.ceil(baselineUnits * (before - after) / after) };
+}
+
 export function buildInsights(txns: Txn[], peers: Peer[], now: string, open = 8, close = 22): Insight[] {
   const insights: Insight[] = [];
   function add(insight: Omit<Insight, "id" | "confidence">, sample: number) {
@@ -15,9 +46,9 @@ export function buildInsights(txns: Txn[], peers: Peer[], now: string, open = 8,
   }
   const lapsed = lapsedRegulars(txns, now);
   if (lapsed.count >= 10) {
-    add({ kind: "lapsed", severity: "warn", headline: `${lapsed.count} regulars ko wapas bulayein`, why: "Regular customers have missed their usual return window.",
+    add({ kind: "lapsed", severity: "info", headline: `${lapsed.count} regular payers went quiet digitally`, why: "Their usual digital payment pattern changed. They may still visit and pay cash or use another payment method.",
       evidence: { regulars: lapsed.count, monthlyAtStake: lapsed.monthlyAtStake }, opportunityInr: Math.round(lapsed.monthlyAtStake * .2), horizon: "month",
-      assumption: "Assumes 20% win-back at historical spending.", actionId: "winback" }, lapsed.count);
+      assumption: "Illustrative 20% response before consent and holdout. Confidence applies to the digital pattern.", actionId: "winback" }, lapsed.count);
   }
   const pattern = hourlyPattern(txns, open, close, undefined, 90);
   if (pattern.quiet) {
