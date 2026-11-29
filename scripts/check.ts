@@ -1,0 +1,21 @@
+import assert from "node:assert/strict";
+import { merchant, transactions, customers, peers } from "../src/lib/data";
+import { buildInsights } from "../src/lib/insights";
+import { customerStats, lapsedRegulars, salesSummary, weeklyTrend, hourlyPattern, paymentFailures, peerBenchmark } from "../src/lib/analytics";
+
+const now = merchant.asOf;
+const insights = buildInsights(transactions, peers, now);
+const lapsed = lapsedRegulars(transactions, now);
+const trend = weeklyTrend(transactions, now);
+const quiet = hourlyPattern(transactions, 8, 22, undefined, 90).quiet;
+const failures = paymentFailures(transactions, now);
+console.table(insights.map(({ kind, confidence, opportunityInr, horizon }) => ({ kind, confidence, opportunityInr, horizon })));
+console.log({ lapsed: lapsed.count, trend, quiet, failureSpike: failures.hours.find(h => h.flagged), peers: peerBenchmark(transactions, peers), week: salesSummary(transactions, "last_7d", now) });
+assert.equal(customers.length, 700);
+assert.equal(new Set(transactions.map(t => t.ts.slice(0, 10))).size, 90);
+assert.ok(lapsed.count >= 40 && lapsed.count <= 50);
+assert.ok(trend.changePct >= -15 && trend.changePct <= -10 && trend.repeatDelta < trend.otherDelta);
+assert.equal(quiet?.start, 14);
+assert.equal(failures.hours.find(h => h.flagged)?.hour, 20);
+assert.ok(customerStats(transactions, now).repeat > 0);
+assert.equal(insights.length, 5);
