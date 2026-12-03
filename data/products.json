@@ -1,0 +1,6 @@
+[
+  { "id": "chai", "name": "Masala Chai", "category": "Beverage", "priceInr": 25, "unitCostInr": 10, "units": [42, 39, 36, 31] },
+  { "id": "samosa", "name": "Samosa", "category": "Snack", "priceInr": 20, "unitCostInr": 11, "units": [28, 27, 22, 18] },
+  { "id": "sandwich", "name": "Veg Sandwich", "category": "Snack", "priceInr": 60, "unitCostInr": 32, "units": [12, 15, 11, 8] },
+  { "id": "coffee", "name": "Filter Coffee", "category": "Beverage", "priceInr": 35, "unitCostInr": 14, "units": [18, 21, 20, 24] }
+]

@@ -3,6 +3,7 @@ import { merchant, transactions } from "@/lib/data";
 import { addDays } from "@/lib/format";
 import { error, query, rateLimit } from "@/lib/guard";
 import { periodSchema } from "@/lib/tools";
+import products from "../../../../data/products.json";
 
 export function GET(request: Request) {
   if (!rateLimit(request, "summary", 60)) return error("Too many requests", 429);
@@ -20,5 +21,12 @@ export function GET(request: Request) {
   const slotRevenue = (day: string) => revenue(success(transactions).filter(t => dateOf(t) === day && slot && hourOf(t) >= slot.start && hourOf(t) < slot.end));
   const offerComparison = slot ? { recentDay, baselineDay, start: slot.start, end: slot.end, recentDigital: slotRevenue(recentDay), baselineDigital: slotRevenue(baselineDay) } : null;
   const { new: newCustomers, repeat, repeatSharePct, retentionPct } = customerStats(transactions, now);
-  return Response.json({ merchant, kpis: salesSummary(transactions, period.data, now), today: salesSummary(transactions, "today", now), yesterday: salesSummary(transactions, "yesterday", now), week: salesSummary(transactions, "last_7d", now), revenueSeries, hourHeatmap, offerComparison, customerMix: { new: newCustomers, repeat, repeatSharePct, retentionPct }, failureRate: paymentFailures(transactions, now).overallRatePct });
+  const productSales = products.map(product => {
+    const latest = product.units[product.units.length - 1];
+    const prior = product.units[product.units.length - 2];
+    return { id: product.id, name: product.name, category: product.category, priceInr: product.priceInr, unitCostInr: product.unitCostInr,
+      latestUnits: latest, priorUnits: prior, changePct: prior ? Math.round((latest - prior) / prior * 100) : 0,
+      latestRevenueInr: latest * product.priceInr, latestGrossMarginInr: latest * (product.priceInr - product.unitCostInr) };
+  });
+  return Response.json({ merchant, kpis: salesSummary(transactions, period.data, now), today: salesSummary(transactions, "today", now), yesterday: salesSummary(transactions, "yesterday", now), week: salesSummary(transactions, "last_7d", now), revenueSeries, hourHeatmap, offerComparison, productSales, productSalesSource: "illustrative_catalog", customerMix: { new: newCustomers, repeat, repeatSharePct, retentionPct }, failureRate: paymentFailures(transactions, now).overallRatePct });
 }
